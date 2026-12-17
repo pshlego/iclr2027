@@ -14,6 +14,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const regionName = (() => { try { const dn = new Intl.DisplayNames(["en"], { type: "region" }); return (c) => (c ? dn.of(c) : ""); } catch { return (c) => c; } })();
 const flag = (cc) => cc ? `<span class="ccode">${esc(cc)}</span>` : "";
 const topicName = (t) => D.meta.topics[t].name;
+const hasInst = () => D.insts.length > 0;
+const PENDING = `OpenReview has posted the decisions but not the author names yet. Institution rankings appear here automatically as soon as they are released.`;
 
 /* ---------- theme ---------- */
 const themeBtn = document.getElementById("theme");
@@ -82,7 +84,43 @@ function route() {
 window.addEventListener("hashchange", () => { route(); if (!location.hash.includes("?")) scrollTo(0, 0); });
 
 /* ---------- home ---------- */
+function viewHomeNoAuthors() {
+  const m = D.meta;
+  const oral = m.venues.O || 0, spot = m.venues.S || 0;
+  const tops = m.topics.map((t, i) => ({ ...t, i })).sort((x, y) => y.n - x.n);
+  $app.innerHTML = `
+  <section class="hero">
+    <p class="eyebrow">ICLR 2027 · decisions are out</p>
+    <h1>What is ICLR 2027 about?<br>${fmt(m.n_papers)} accepted papers, mapped.</h1>
+    <p class="lede">Search your paper's title or abstract to find the closest ICLR 2027 papers, and see which research areas are biggest this year.</p>
+  </section>
+  <section class="grid g4 stats">
+    <div class="card stat"><div class="v num">${fmt(m.n_papers)}</div><div class="l">accepted papers</div></div>
+    ${m.n_submissions ? `<div class="card stat"><div class="v num">${pct(m.n_papers / m.n_submissions)}</div><div class="l">acceptance rate (of ${fmt(m.n_submissions)})</div></div>`
+      : `<div class="card stat"><div class="v num">${m.topics.length}</div><div class="l">research areas</div></div>`}
+    <div class="card stat"><div class="v num">${fmt(oral + spot)}</div><div class="l">orals &amp; spotlights (${fmt(oral)} + ${fmt(spot)})</div></div>
+    <div class="card stat"><div class="v" style="font-size:22px;line-height:1.25">${tops[0] ? esc(tops[0].name) : "–"}</div><div class="l">biggest research area</div></div>
+  </section>
+  <section class="card sec">
+    <div class="sec-head"><h2>Research areas</h2><p>Click an area to see its papers</p></div>
+    ${bars(tops.map((t) => ({ label: esc(t.name), value: t.n, href: `#/topic/${t.i}`, display: fmt(t.n),
+      tip: `${esc(t.name)}: ${fmt(t.n)} papers (${pct(t.n / m.n_papers)})` })))}
+  </section>
+  <section class="grid g2 sec">
+    <a class="card" href="#/topics" style="color:inherit;text-decoration:none">
+      <h2>Search by topic or paper</h2>
+      <p class="muted">Type a topic or paste your abstract to find the closest ICLR 2027 papers.</p>
+      <p class="quick"><b style="color:var(--link)">Search topics →</b></p>
+    </a>
+    <div class="card">
+      <h2>Institutions: coming soon</h2>
+      <p class="muted">${PENDING}</p>
+    </div>
+  </section>`;
+}
+
 function viewHome() {
+  if (!hasInst()) return viewHomeNoAuthors();
   const m = D.meta;
   const k = m.kinds, known = (k.academia || 0) + (k.collab || 0) + (k.industry || 0);
   const seg = [["Academia only", k.academia || 0, "var(--series-1)"], ["Academia + industry", k.collab || 0, "var(--series-3)"], ["Industry only", k.industry || 0, "var(--series-2)"]];
@@ -151,6 +189,11 @@ function viewHome() {
 /* ---------- institutions ---------- */
 const IS = { q: "", type: "all", cc: "", sort: "n", shown: 50 };
 function viewInstitutions(q) {
+  if (!hasInst()) {
+    $app.innerHTML = `<section class="hero"><h1>Institutions</h1><p class="lede">${PENDING}</p></section>
+      <p><a class="btn" href="#/topics" style="display:inline-block;text-decoration:none">Search papers by topic →</a></p>`;
+    return;
+  }
   if (q.has("q")) IS.q = q.get("q");
   const ccs = [...new Set(D.insts.map((i) => i.cc).filter(Boolean))].sort((a, b) => regionName(a).localeCompare(regionName(b)));
   $app.innerHTML = `
@@ -277,12 +320,12 @@ function viewTopic(t) {
     <p class="eyebrow">Research area · ${fmt(ps.length)} papers (${pct(ps.length / m.n_papers)} of ICLR 2027)</p>
     <h1>${esc(topicName(t))}</h1>
   </section>
-  <section class="grid g2 sec" style="margin-top:0">
-    <div class="card">
+  <section class="grid ${hasInst() ? "g2" : ""} sec" style="margin-top:0">
+    ${hasInst() ? "" : "<!--"}<div class="card">
       <div class="sec-head"><h2>Who publishes the most</h2><p>Papers in this area</p></div>
       ${bars(top.map(([i, c]) => ({ label: esc(D.insts[i].name), value: c, href: `#/inst/${i}`,
         tip: `${esc(D.insts[i].name)}: ${c} papers here, ${pct(c / D.insts[i].n, 0)} of its ICLR papers` })))}
-    </div>
+    </div>${hasInst() ? "" : "-->"}
     <div class="card">
       <div class="sec-head"><h2>Papers</h2><a href="#/topics?q=${encodeURIComponent(topicName(t))}">Semantic search →</a></div>
       <ul class="papers">${ps.slice().sort((a, b) => ({ O: 0, S: 1, P: 2 }[a.v] - { O: 0, S: 1, P: 2 }[b.v])).slice(0, 60).map((p) => paperItem(p)).join("")}</ul>
@@ -408,16 +451,25 @@ function showResults(text, scores, keyword) {
   }
   const top = [...cnt].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 20);
   const shown = 40;
-  el.innerHTML = idx.length ? `
+  const tcount = new Map();
+  for (const pi of idx) tcount.set(D.papers[pi].tp, (tcount.get(D.papers[pi].tp) || 0) + 1);
+  const left = hasInst() ? null : `
+    <div class="card">
+      <div class="sec-head"><h2>Research areas</h2><p>Among the ${idx.length} closest papers</p></div>
+      ${bars([...tcount].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([t, c]) => ({ label: esc(topicName(t)), value: c, href: `#/topic/${t}`, display: `${c}`,
+        tip: `${esc(topicName(t))}: ${c} of the ${idx.length} closest papers` })))}
+      <p class="muted" style="font-size:13px;margin-top:14px">${PENDING}</p>
+    </div>`;
+  el.innerHTML = idx.length ? (left || `
     <div class="card">
       <div class="sec-head"><h2>Who publishes on this</h2><p>Among the ${idx.length} closest papers${keyword ? " (keyword)" : ""}</p></div>
       ${bars(top.map(([i, c]) => ({ label: `${esc(D.insts[i].name)}`, value: c, href: `#/inst/${i}`, display: `${c}`,
         tip: `${esc(D.insts[i].name)}: ${c} of the ${idx.length} closest papers<br>${D.insts[i].n} ICLR 2027 papers in total` })))}
-    </div>
+    </div>`) + `
     <div class="card">
       <div class="sec-head"><h2>Closest papers</h2><p>${keyword ? "Keyword match" : "By meaning"}</p></div>
       <ul class="papers">${idx.slice(0, shown).map((pi) => paperItem(D.papers[pi], keyword ? "" : `<span class="sim">${scores[pi].toFixed(2)}</span>`)).join("")}</ul>
-      ${idx.length > shown ? `<p class="muted" style="font-size:13px">Showing ${shown} of ${idx.length}; institution counts use all ${idx.length}.</p>` : ""}
+      ${idx.length > shown ? `<p class="muted" style="font-size:13px">Showing ${shown} of ${idx.length}; ${hasInst() ? "institution" : "area"} counts use all ${idx.length}.</p>` : ""}
     </div>` : `<div class="card muted">No keyword matches yet; the semantic model is still loading.</div>`;
 }
 

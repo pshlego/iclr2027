@@ -73,6 +73,29 @@ def main():
     tbars = "".join(f"<div class='bar'><span>{html.escape(t['name'])}</span><div class='t' style='width:{100 * t['n'] / tmax}%'></div>"
                     f"<span class='v'>{t['n']}</span></div>" for t in topics)
 
+    if not meta["headline"]:  # authors not released yet: area-only images
+        tops = sorted(meta["topics"], key=lambda t: -t["n"])
+        mx = tops[0]["n"]
+        abars = lambda n: "".join(
+            f"<div class='bar'><span>{html.escape(t['name'])}</span><div class='t' style='width:{100 * t['n'] / mx}%'></div>"
+            f"<span class='v'>{t['n']:,}</span></div>" for t in tops[:n])
+        sub = meta.get("n_submissions")
+        rate = f" · {100 * meta['n_papers'] / sub:.1f}% of {sub:,} submissions" if sub else ""
+        poster = page(f"""<div class='pg'>
+          <div class='eye'>ICLR 2027 · {meta['n_papers']:,} accepted papers{rate}</div>
+          <h1>What is ICLR 2027<br>actually about?</h1>
+          <div class='card' style='margin-top:36px'><div class='lbl'>Accepted papers by research area</div>{abars(18)}</div>
+          <div class='foot'><span>Paste your abstract → find the closest ICLR 2027 papers</span><span class='url'>{html.escape(a.url)}</span></div>
+        </div>""", 1200, 1500).replace(".bar{display:grid;grid-template-columns:330px 1fr 70px;align-items:center;gap:14px;font-size:22px;margin:7px 0}",
+                                       ".bar{display:grid;grid-template-columns:360px 1fr 90px;align-items:center;gap:16px;font-size:26px;margin:14px 0}")
+        og = page(f"""<div class='pg' style='padding:54px 60px 40px'>
+          <div class='eye' style='font-size:18px'>ICLR 2027 Explorer · {meta['n_papers']:,} accepted papers{rate}</div>
+          <h1 style='font-size:50px;margin-top:10px'>What is ICLR 2027 actually about?</h1>
+          <div class='card' style='margin-top:24px;padding:14px 30px'>{abars(6)}</div>
+          <div class='foot' style='font-size:20px'><span>Paste your abstract → find the closest papers</span><span class='url' style='font-size:24px'>{html.escape(a.url)}</span></div>
+        </div>""", 1200, 630).replace("margin:7px 0}", "margin:4px 0}")
+        return render(site, poster, og)
+
     poster = page(f"""<div class='pg'>
       <div class='eye'>ICLR 2027 · {meta['n_papers']:,} accepted papers</div>
       <h1>What does each top lab<br>actually work on?</h1>
@@ -90,6 +113,10 @@ def main():
       <div class='foot' style='font-size:20px'><span>Search your title or abstract → find your people</span><span class='url' style='font-size:24px'>{html.escape(a.url)}</span></div>
     </div>""", 1200, 630).replace(".row{display:grid;", ".row{font-size:21px!important;padding:11px 0!important;grid-template-columns:30px 1fr auto!important;display:grid;").replace(".nm{font-weight:700}", ".nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
 
+    render(site, poster, og)
+
+
+def render(site, poster, og):
     out = site / "assets"
     out.mkdir(exist_ok=True)
     with sync_playwright() as p:

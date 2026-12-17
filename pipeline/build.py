@@ -69,7 +69,8 @@ def main():
 
     snap = json.loads((raw / f"papers_{a.year}.json").read_text())
     papers = snap["papers"]
-    profiles = json.loads((raw / "profiles.json").read_text())
+    pf = raw / "profiles.json"
+    profiles = json.loads(pf.read_text()) if pf.exists() else {}
 
     reg = Registry()
     for rec in profiles.values():
@@ -167,6 +168,7 @@ def main():
     meta = {
         "dim": int(E.shape[1]), "emb_scale": scale,
         "year": a.year, "snapshot": snap["fetched_at"], "n_papers": len(papers),
+        "n_submissions": snap.get("n_submissions"),
         "n_inst": len(insts), "venues": venues, "kinds": kinds,
         "author_coverage": round(n_resolved / max(n_authors, 1), 3),
         "topics": [{"name": n, "n": int(c)} for (n, _), c in zip(TOPICS, g_counts)],

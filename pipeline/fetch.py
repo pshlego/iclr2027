@@ -17,6 +17,7 @@ API = "https://api2.openreview.net"
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 SESSION = requests.Session()
+N_SUBMISSIONS = None
 SESSION.headers["User-Agent"] = "iclr-explorer/0.1 (static research-stats site)"
 
 
@@ -71,6 +72,7 @@ def fetch_accepted(year):
 
 def fetch_via_decisions(year):
     """Fallback while venueid is not yet stamped: read Decision replies."""
+    global N_SUBMISSIONS
     inv = f"ICLR.cc/{year}/Conference/-/Submission"
     notes, offset = [], 0
     while True:
@@ -84,7 +86,8 @@ def fetch_via_decisions(year):
                     if d.lower().startswith("accept"):
                         n["_decision"] = d
                         notes.append(n)
-        print(f"  scanned {offset + len(batch)} submissions, {len(notes)} accepted")
+        N_SUBMISSIONS = offset + len(batch)
+        print(f"  scanned {N_SUBMISSIONS} submissions, {len(notes)} accepted")
         if len(batch) < 1000:
             break
         offset += 1000
@@ -147,7 +150,7 @@ def main():
     print(f"  {len(papers)} papers ({hidden} with hidden authors)")
 
     snap = {"year": a.year, "fetched_at": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()),
-            "papers": papers}
+            "n_submissions": N_SUBMISSIONS, "papers": papers}
     (RAW / f"papers_{a.year}.json").write_text(json.dumps(snap))
 
     ids = {aid for p in papers for aid in p["authorids"]}
