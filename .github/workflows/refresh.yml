@@ -2,7 +2,7 @@ name: Refresh ICLR data
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 3 * * *"   # daily while decisions roll out; delete when done
+    - cron: "17 */3 * * *"   # every 3h until authors are public; relax afterwards
 permissions:
   contents: write
 jobs:
