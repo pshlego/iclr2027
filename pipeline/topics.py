@@ -1,0 +1,45 @@
+"""Research-area anchors.
+
+Each paper is assigned to the anchor closest to it in bge-small embedding space,
+smoothed over its nearest neighbours. Anchors (not k-means clusters) keep topic
+names stable across reruns while ICLR 2027 decisions are still rolling out.
+(short label, description used for the embedding)
+"""
+TOPICS = [
+    ("LLM agents", "autonomous LLM agents, tool use, web agents, computer-use agents, multi-agent LLM systems, agent planning and agent benchmarks"),
+    ("RL for LLM reasoning", "reinforcement learning for large language model reasoning, RLVR, GRPO, verifiable rewards, chain-of-thought, test-time scaling, math reasoning"),
+    ("Alignment & RLHF", "aligning language models with human preferences, RLHF, DPO, preference optimization, reward models, instruction tuning"),
+    ("AI safety & jailbreaks", "LLM safety, jailbreak attacks, red teaming, harmful outputs, guardrails, backdoor attacks, watermarking, deception"),
+    ("LLM evaluation", "benchmarks and evaluation of large language models, LLM-as-a-judge, evaluation methodology, benchmark contamination, capability measurement"),
+    ("Interpretability", "mechanistic interpretability, sparse autoencoders, circuits, probing internal representations, features and neurons in transformers, explainability"),
+    ("Efficient LLMs", "efficient LLM inference and training, KV cache compression, quantization, speculative decoding, pruning, sparsity, mixture of experts serving"),
+    ("Pretraining & scaling", "language model pretraining, scaling laws, data mixtures, training dynamics, optimizers for large models, tokenization, emergent abilities"),
+    ("Architectures & long context", "transformer architectures, attention mechanisms, state space models, Mamba, linear attention, recurrent models, long-context modeling, in-context learning theory"),
+    ("RAG, knowledge & hallucination", "retrieval-augmented generation, knowledge editing, factuality, hallucination detection, memory for language models, knowledge graphs with LLMs"),
+    ("Code generation", "code generation with LLMs, program synthesis, software engineering agents, code repair, formal theorem proving"),
+    ("Multimodal LLMs", "vision-language models, multimodal large language models, visual question answering, visual reasoning, image-text understanding, document and chart understanding"),
+    ("Image generation", "text-to-image diffusion models, image generation and editing, controllable generation, personalization, image synthesis"),
+    ("Video", "video generation, video diffusion models, video understanding, temporal modeling, world models from video"),
+    ("3D vision", "3D reconstruction, Gaussian splatting, neural radiance fields, novel view synthesis, 3D generation, point clouds, depth estimation"),
+    ("Diffusion & flow theory", "diffusion model theory and sampling, flow matching, score-based generative models, discrete diffusion, consistency models, generative modeling methods"),
+    ("Robotics & embodied AI", "robot learning, vision-language-action models, embodied agents, manipulation, navigation, imitation learning for robots, autonomous driving"),
+    ("Reinforcement learning", "reinforcement learning algorithms, offline RL, policy optimization, exploration, model-based RL, multi-agent reinforcement learning, bandits"),
+    ("Graph learning", "graph neural networks, graph representation learning, message passing, graph transformers, combinatorial optimization on graphs"),
+    ("Molecules & proteins", "protein design, molecule generation, drug discovery, materials discovery, chemistry, biology foundation models, genomics, single-cell"),
+    ("Physics & PDEs", "neural PDE solvers, neural operators, physics-informed learning, scientific machine learning, weather and climate forecasting, dynamical systems"),
+    ("Time series", "time series forecasting, temporal data, anomaly detection in time series, time series foundation models"),
+    ("Learning theory", "statistical learning theory, generalization bounds, sample complexity, optimization theory, convergence analysis, kernel methods, neural network theory"),
+    ("Privacy & federated", "differential privacy, federated learning, machine unlearning, membership inference, data privacy"),
+    ("Robustness & uncertainty", "adversarial robustness, out-of-distribution detection, distribution shift, uncertainty quantification, calibration, conformal prediction"),
+    ("Fairness & society", "fairness, bias in models, societal impact of AI, AI and economics, human-AI interaction, social science"),
+    ("Representation learning", "self-supervised learning, contrastive learning, visual representation learning, vision transformers, vision foundation models, CLIP"),
+    ("Fine-tuning & continual", "parameter-efficient fine-tuning, LoRA, model merging, continual learning, transfer learning, domain adaptation, meta-learning, few-shot learning"),
+    ("Visual recognition", "object detection, semantic segmentation, image classification, open-vocabulary recognition, tracking, pose estimation"),
+    ("Speech & audio", "speech recognition, speech synthesis, audio generation, music, spoken language models, audio-language models"),
+    ("Causality & probabilistic", "causal inference, causal discovery, Bayesian inference, probabilistic models, variational inference, Gaussian processes, Monte Carlo"),
+    ("Data & synthetic data", "synthetic data generation, data selection, dataset curation, data quality, data attribution, dataset distillation"),
+    ("Medical & health", "medical imaging, healthcare, clinical prediction, electronic health records, pathology, medical foundation models"),
+    ("Neuroscience & cognition", "computational neuroscience, brain data, cognitive science, biologically plausible learning, neural coding"),
+    ("Multilingual & NLP", "multilingual language models, machine translation, low-resource languages, linguistics, text classification, natural language understanding"),
+    ("Optimization & training", "optimizers for deep learning, learning rate schedules, Adam, second-order methods, training stability, normalization, initialization"),
+]

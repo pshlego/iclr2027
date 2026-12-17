@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICLR 2027 Explorer: who publishes what</title>
+<meta name="description" content="An unofficial guide to ICLR 2027 accepted papers. See what each university and company works on, and find who publishes on your topic.">
+<meta property="og:title" content="ICLR 2027 Explorer: who publishes what">
+<meta property="og:description" content="What does each top lab work on at ICLR 2027? Search your title or abstract and find your people.">
+<meta property="og:image" content="assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23257de0'/><text x='16' y='22' font-size='15' font-family='system-ui' font-weight='700' fill='white' text-anchor='middle'>27</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#/"><span class="logo">27</span><span class="bt">ICLR&nbsp;2027 Explorer</span></a>
+    <nav>
+      <a href="#/" data-nav="home">Overview</a>
+      <a href="#/institutions" data-nav="institutions">Institutions</a>
+      <a href="#/topics" data-nav="topics">Topics &amp; papers</a>
+    </nav>
+    <button class="theme" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+  </div>
+</header>
+
+<main class="wrap" id="app" aria-live="polite">
+  <p class="loading">Loading ICLR 2027 data…</p>
+</main>
+
+<footer class="wrap foot" id="method">
+  <h2>How this was made</h2>
+  <div class="cols">
+    <div>
+      <h3>Data</h3>
+      <p>Accepted papers come from the public OpenReview API (<code>venueid = ICLR.cc/2027/Conference</code>). Each author's institution is their position at submission time, taken from their OpenReview profile. Authors without a public profile are mapped by email domain when one is shown. Decisions are still being released, so counts grow with each snapshot. No author names are shown.</p>
+    </div>
+    <div>
+      <h3>Counting</h3>
+      <p>A paper counts once for every institution with at least one author on it, so shares add up to more than 100%. <em>Fractional</em> splits each paper equally across its authors, then across each author's institutions. Institutions are merged by their profile domain (e.g. <code>cs.stanford.edu</code> → Stanford), plus a hand-checked alias table: Google includes DeepMind, Meta includes FAIR, and all Chinese Academy of Sciences institutes are merged.</p>
+    </div>
+    <div>
+      <h3>Research areas</h3>
+      <p>These are not official tags. Titles and abstracts are embedded with <code>bge-small-en-v1.5</code> and assigned to the closest of 36 hand-written area descriptions, smoothed over each paper's nearest neighbours. A lab's <em>signature area</em> is the one it publishes more on than the conference as a whole. Topic search runs entirely in your browser (≈33&nbsp;MB model, downloaded once). Nothing you type is sent anywhere.</p>
+    </div>
+  </div>
+  <p class="fine"><a href="iclr2027_institutions.csv" download>Download the institution table (CSV)</a> · Unofficial project, not affiliated with or endorsed by ICLR · <span id="snap"></span></p>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

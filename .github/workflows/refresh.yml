@@ -1,0 +1,27 @@
+name: Refresh ICLR data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"   # daily while decisions roll out; delete when done
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - run: python pipeline/fetch.py --year 2027
+        env:
+          OPENREVIEW_USERNAME: ${{ secrets.OPENREVIEW_USERNAME }}
+          OPENREVIEW_PASSWORD: ${{ secrets.OPENREVIEW_PASSWORD }}
+      - run: python pipeline/build.py --year 2027
+      - run: python pipeline/poster.py --url "${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || (git commit -m "Data refresh $(date -u +%F)" && git push)
