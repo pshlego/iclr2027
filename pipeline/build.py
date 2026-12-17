@@ -39,6 +39,23 @@ def venue_kind(v):
     return "O" if "oral" in v else "S" if "spotlight" in v else "P"
 
 
+def embed_cached(texts, cache_path):
+    """Embed paper texts, reusing vectors cached by text hash (reruns are fast)."""
+    import hashlib
+    keys = [hashlib.sha1(t.encode()).hexdigest() for t in texts]
+    cache = {}
+    if cache_path.exists():
+        z = np.load(cache_path)
+        cache = dict(zip(z["keys"].tolist(), z["E"]))
+    todo = [i for i, k in enumerate(keys) if k not in cache]
+    if todo:
+        print(f"embedding {len(todo)} new papers ({len(keys) - len(todo)} cached)")
+        for i, v in zip(todo, embed([texts[i] for i in todo])):
+            cache[keys[i]] = v
+        np.savez(cache_path, keys=np.array(list(cache)), E=np.stack(list(cache.values())))
+    return np.stack([cache[k] for k in keys]).astype(np.float32)
+
+
 def embed(texts, prefix=""):
     from fastembed import TextEmbedding
     model = TextEmbedding(MODEL)
@@ -118,7 +135,7 @@ def main():
 
     # embeddings + topics
     texts = [f"{p['title']}. {p['abstract']}" for p in papers]
-    E = embed(texts)
+    E = embed_cached(texts, raw / "emb_cache.npz")
     topic_of, _ = assign_topics(E)
     T = len(TOPICS)
     g_counts = np.bincount(topic_of, minlength=T)

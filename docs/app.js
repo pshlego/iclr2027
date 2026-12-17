@@ -119,71 +119,159 @@ function viewHomeNoAuthors() {
   </section>`;
 }
 
+function countUp(root = document) {
+  root.querySelectorAll("[data-count]").forEach((el) => {
+    const end = +el.dataset.count, dec = +(el.dataset.dec || 0), suf = el.dataset.suf || "";
+    const t0 = performance.now(), dur = 900;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), v = end * (1 - Math.pow(1 - k, 3));
+      el.textContent = (dec ? v.toFixed(dec) : fmt(Math.round(v))) + suf;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+let tickerTimer = null;
+function startTicker(lines) {
+  clearInterval(tickerTimer);
+  const el = document.getElementById("ticker");
+  if (!el || !lines.length) return;
+  let i = 0;
+  const show = () => {
+    const [name, area] = lines[i % lines.length];
+    el.classList.remove("in");
+    setTimeout(() => {
+      el.innerHTML = `<span class="tk-name">${esc(name)}</span> <span class="tk-arrow">→</span> <span class="tk-area">${esc(area)}.</span>`;
+      el.classList.add("in");
+    }, 180);
+    i++;
+  };
+  show();
+  tickerTimer = setInterval(() => { if (!document.getElementById("ticker")) return clearInterval(tickerTimer); show(); }, 2300);
+}
+
+function heroSearch() {
+  return `<form class="hero-search" onsubmit="event.preventDefault();const v=this.q.value.trim();if(v)location.hash='#/topics?q='+encodeURIComponent(v)">
+    <input name="q" type="search" placeholder="Paste your paper's title or abstract…" aria-label="Search by topic or abstract">
+    <button class="btn" type="submit">Find your people</button></form>`;
+}
+
+function heatmap(rows, cols) {
+  // rows: institution indices; cols: topic indices. Cell = share of the lab's papers in that area.
+  const m = D.meta;
+  const cnt = rows.map((i) => { const v = new Array(m.topics.length).fill(0); for (const pi of D.insts[i].p) v[D.papers[pi].tp]++; return v; });
+  let max = 0;
+  rows.forEach((i, r) => cols.forEach((t) => { max = Math.max(max, cnt[r][t] / D.insts[i].n); }));
+  return `<div class="heat" style="grid-template-columns: minmax(150px, 210px) repeat(${cols.length}, minmax(26px, 1fr))">
+    <div class="hh corner"></div>
+    ${cols.map((t) => `<a class="hh col" href="#/topic/${t}" title="${esc(topicName(t))}"><span>${esc(topicName(t))}</span></a>`).join("")}
+    ${rows.map((i, r) => {
+      const it = D.insts[i];
+      return `<a class="hr" href="#/inst/${i}"><span class="rk num">${it.r}</span>${esc(it.name)}</a>` + cols.map((t) => {
+        const share = cnt[r][t] / it.n, g = m.topics[t].n / m.n_papers;
+        const k = Math.round(100 * Math.sqrt(share / (max || 1)));
+        return `<div class="hc${t === it.sig ? " sig" : ""}" style="--k:${k}%" data-tip="${esc(`<b>${it.name}</b> × ${topicName(t)}<br>${cnt[r][t]} papers · ${pct(share)} of its papers<br>All of ICLR: ${pct(g)}${t === it.sig ? "<br>★ signature area" : ""}`)}"></div>`;
+      }).join("");
+    }).join("")}
+  </div>
+  <div class="heat-legend"><span>0%</span><i></i><span>${pct(max, 0)} of a lab's papers</span><span class="sigkey"><b></b> signature area</span></div>`;
+}
+
+function labCard(i) {
+  const it = D.insts[i], m = D.meta;
+  const sigC = (it.tp.find(([t]) => t === it.sig) || [0, 0])[1];
+  const top3 = it.tp.slice(0, 3);
+  const mx = Math.max(...top3.map(([, c]) => c / it.n));
+  return `<a class="labc" href="#/inst/${i}">
+    <div class="lab-top"><span class="lab-rk">#${it.r}</span>${typeTag(it)}${it.cc ? `<span class="cc">${esc(it.cc)}</span>` : ""}</div>
+    <div class="lab-name">${esc(it.name)}</div>
+    <div class="lab-sig">→ ${esc(topicName(it.sig))}</div>
+    <div class="lab-why">${pct(sigC / it.n, 0)} of its papers vs ${pct(m.topics[it.sig].n / m.n_papers, 0)} at ICLR</div>
+    <div class="lab-mix">${top3.map(([t, c]) => `<div class="lm"><span>${esc(topicName(t))}</span><i style="width:${(100 * (c / it.n)) / mx}%"></i><b class="num">${pct(c / it.n, 0)}</b></div>`).join("")}</div>
+    <div class="lab-foot num"><span><b>${fmt(it.n)}</b> papers</span><span><b>${it.o}</b> orals · <b>${it.s}</b> spotlights</span></div>
+  </a>`;
+}
+
 function viewHome() {
   if (!hasInst()) return viewHomeNoAuthors();
-  const m = D.meta;
-  const k = m.kinds, known = (k.academia || 0) + (k.collab || 0) + (k.industry || 0);
+  const m = D.meta, k = m.kinds;
+  const known = (k.academia || 0) + (k.collab || 0) + (k.industry || 0);
   const seg = [["Academia only", k.academia || 0, "var(--series-1)"], ["Academia + industry", k.collab || 0, "var(--series-3)"], ["Industry only", k.industry || 0, "var(--series-2)"]];
-  const topTopics = m.topics.map((t, i) => ({ ...t, i })).sort((x, y) => y.n - x.n).slice(0, 14);
-  const oral = (m.venues.O || 0), spot = (m.venues.S || 0);
+  const oral = m.venues.O || 0, spot = m.venues.S || 0;
+  const top12 = D.insts.slice(0, 12).map((it) => it.r - 1);
+  const ticker = D.insts.slice(0, 10).map((it) => [it.name, topicName(it.sig)]);
+  const heatRows = D.insts.slice(0, 20).map((it) => it.r - 1);
+  const heatCols = m.topics.map((t, i) => ({ ...t, i })).sort((a, b) => b.n - a.n).slice(0, 16).map((t) => t.i);
+  const unis = D.insts.filter((i) => !i.ind).slice(0, 8), cos = D.insts.filter((i) => i.ind).slice(0, 8);
+  const orals = D.insts.slice().sort((a, b) => b.o - a.o || b.s - a.s).slice(0, 10);
+  const tops = m.topics.map((t, i) => ({ ...t, i })).sort((x, y) => y.n - x.n).slice(0, 15);
   $app.innerHTML = `
-  <section class="hero">
-    <p class="eyebrow">ICLR 2027 · ${fmt(m.n_papers)} accepted papers · ${fmt(m.n_inst)} institutions</p>
-    <h1>What does each top lab<br>actually work on at ICLR 2027?</h1>
-    <p class="lede">Each lab's <b>signature area</b>: the research area it publishes on more than ICLR as a whole. Search your paper's title or abstract to see which universities and companies publish the most on your topic.</p>
+  <section class="hero-x">
+    <div class="wrap">
+      <p class="eyebrow">ICLR 2027 · ${fmt(m.n_papers)} accepted papers · ${fmt(m.n_inst)} institutions</p>
+      <h1>What does each top lab<br>actually work on at ICLR 2027?</h1>
+      <div class="ticker" id="ticker" aria-live="off"></div>
+      ${heroSearch()}
+      <div class="hero-stats">
+        <div><b class="num" data-count="${m.n_papers}">0</b><span>accepted papers</span></div>
+        ${m.n_submissions ? `<div><b class="num" data-count="${(100 * m.n_papers / m.n_submissions).toFixed(1)}" data-dec="1" data-suf="%">0</b><span>acceptance rate</span></div>` : ""}
+        <div><b class="num" data-count="${oral + spot}">0</b><span>orals &amp; spotlights</span></div>
+        <div><b class="num" data-count="${m.n_inst}">0</b><span>institutions</span></div>
+        <div><b class="num" data-count="${Math.round(100 * ((k.collab || 0) + (k.industry || 0)) / Math.max(known, 1))}" data-suf="%">0</b><span>papers with an industry author</span></div>
+      </div>
+    </div>
   </section>
 
-  <section class="card sec" style="margin-top:0">
-    <div class="sec-head"><h2>Top institutions → signature area</h2><p>Ranked by accepted papers</p></div>
-    <div class="sig">${m.headline.map((h) => {
-      const it = D.insts[h.i];
-      const tc = (it.tp.find(([t]) => t === h.sig) || [0, 0])[1];
-      return `<a href="#/inst/${h.i}" data-tip="${esc(`${it.name}: ${tc} of ${it.n} papers (${pct(tc / it.n)}) in ${topicName(h.sig)}, vs ${pct(m.topics[h.sig].n / m.n_papers)} across ICLR`)}">
-        <span class="rk num">${it.r}</span><span class="nm">${esc(it.name)}<small class="num">${it.n} papers</small></span>
-        <span class="ar">→ <b>${esc(topicName(h.sig))}</b></span></a>`;
-    }).join("")}</div>
+  <section class="sec">
+    <div class="sec-head"><div><p class="kicker">01 · Signature areas</p><h2>Top labs and what they are known for</h2></div><p>The area each lab publishes on more than ICLR as a whole</p></div>
+    <div class="labs">${top12.map(labCard).join("")}</div>
+    <p style="text-align:right;margin:12px 0 0"><a href="#/institutions">All ${fmt(m.n_inst)} institutions →</a></p>
   </section>
 
-  <section class="grid g4 stats">
-    <div class="card stat"><div class="v num">${fmt(m.n_papers)}</div><div class="l">accepted papers so far</div></div>
-    <div class="card stat"><div class="v num">${fmt(oral + spot)}</div><div class="l">orals &amp; spotlights (${fmt(oral)} + ${fmt(spot)})</div></div>
-    <div class="card stat"><div class="v num">${fmt(m.n_inst)}</div><div class="l">institutions with ≥1 paper</div></div>
-    <div class="card stat"><div class="v num">${pct(((k.collab || 0) + (k.industry || 0)) / Math.max(known, 1), 0)}</div><div class="l">papers with an industry author</div></div>
+  <section class="sec card">
+    <div class="sec-head"><div><p class="kicker">02 · Who works on what</p><h2>Top 20 labs × biggest research areas</h2></div><p>Darker = larger share of the lab's papers · hover a cell</p></div>
+    <div class="scroll">${heatmap(heatRows, heatCols)}</div>
   </section>
 
-  <section class="card sec">
-    <div class="sec-head"><h2>Academia vs industry</h2><p>Share of papers by author affiliation</p></div>
-    <div class="stack" role="img" aria-label="${seg.map(([l, v]) => `${l} ${pct(v / known)}`).join(", ")}">
+  <section class="sec card">
+    <div class="sec-head"><div><p class="kicker">03 · Academia vs industry</p><h2>Who writes ICLR papers</h2></div><p>By author affiliation</p></div>
+    <div class="stack big" role="img" aria-label="${seg.map(([l, v]) => `${l} ${pct(v / known)}`).join(", ")}">
       ${seg.map(([l, v, c]) => `<span style="flex:${v};background:${c}" data-tip="${esc(`${l}: ${fmt(v)} papers (${pct(v / known)})`)}"></span>`).join("")}
     </div>
     <div class="legend">${seg.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l} <b class="num">${pct(v / known)}</b></span>`).join("")}</div>
-  </section>
-
-  <section class="grid g2 sec">
-    <div class="card">
-      <div class="sec-head"><h2>Research areas</h2><a href="#/topics">All areas →</a></div>
-      ${bars(topTopics.map((t) => ({ label: esc(t.name), value: t.n, href: `#/topic/${t.i}`, display: fmt(t.n),
-        tip: `${esc(t.name)}: ${fmt(t.n)} papers (${pct(t.n / m.n_papers)})` })))}
-    </div>
-    <div class="card">
-      <div class="sec-head"><h2>Countries</h2><p>Papers with ≥1 author there</p></div>
-      ${bars(m.countries.slice(0, 14).map(([cc, n]) => ({ label: `${flag(cc)}${esc(regionName(cc))}`, value: n, display: fmt(n),
-        tip: `${esc(regionName(cc))}: ${fmt(n)} papers (${pct(n / m.n_papers)})` })))}
+    <div class="grid g2" style="margin-top:22px">
+      <div><h3>Top universities &amp; institutes</h3>${bars(unis.map((it) => ({ label: esc(it.name), value: it.n, href: `#/inst/${it.r - 1}`, tip: `${esc(it.name)}: ${it.n} papers` })))}</div>
+      <div><h3>Top companies</h3>${bars(cos.map((it) => ({ label: esc(it.name), value: it.n, href: `#/inst/${it.r - 1}`, tip: `${esc(it.name)}: ${it.n} papers` })), {}).replaceAll('class="fill"', 'class="fill ind"')}</div>
     </div>
   </section>
 
   <section class="grid g2 sec">
-    <a class="card" href="#/institutions" style="color:inherit;text-decoration:none">
-      <h2>Find your institution</h2>
-      <p class="muted">Rank, paper count and research-area mix for every university, lab and company at ICLR 2027.</p>
-      <p class="quick">e.g. ${QUICK.join(" · ")} &nbsp;<b style="color:var(--link)">Search institutions →</b></p>
-    </a>
-    <a class="card" href="#/topics" style="color:inherit;text-decoration:none">
-      <h2>Search by topic or paper</h2>
-      <p class="muted">Type a topic or paste your abstract. See which universities and companies published the most papers like it.</p>
-      <p class="quick"><b style="color:var(--link)">Search topics →</b></p>
-    </a>
+    <div class="card">
+      <div class="sec-head"><div><p class="kicker">04 · Orals &amp; spotlights</p><h2>Most orals</h2></div></div>
+      ${bars(orals.map((it) => ({ label: esc(it.name), value: it.o, href: `#/inst/${it.r - 1}`, display: `${it.o} <span class="muted">/ ${it.s}</span>`,
+        tip: `${esc(it.name)}: ${it.o} orals, ${it.s} spotlights, ${it.n} papers` })))}
+      <p class="muted" style="font-size:13px;margin:10px 0 0">Value: orals / spotlights</p>
+    </div>
+    <div class="card">
+      <div class="sec-head"><div><p class="kicker">05 · Countries</p><h2>Where the papers come from</h2></div></div>
+      ${bars(m.countries.slice(0, 12).map(([cc, n]) => ({ label: `${flag(cc)}${esc(regionName(cc))}`, value: n,
+        tip: `${esc(regionName(cc))}: ${fmt(n)} papers with ≥1 author there (${pct(n / m.n_papers)})` })))}
+    </div>
+  </section>
+
+  <section class="grid g2 sec">
+    <div class="card">
+      <div class="sec-head"><div><p class="kicker">06 · Research areas</p><h2>The biggest areas</h2></div><a href="#/topics">All 36 →</a></div>
+      ${bars(tops.map((t) => ({ label: esc(t.name), value: t.n, href: `#/topic/${t.i}`, tip: `${esc(t.name)}: ${fmt(t.n)} papers (${pct(t.n / m.n_papers)})` })))}
+    </div>
+    <div class="card poster-card">
+      <div class="sec-head"><div><p class="kicker">07 · Share</p><h2>Summary poster</h2></div><a href="assets/poster.png" download>Download ↓</a></div>
+      <a href="assets/poster.png" target="_blank"><img src="assets/poster.png" alt="ICLR 2027 summary poster: top institutions and their signature areas" loading="lazy"></a>
+    </div>
   </section>`;
+  startTicker(ticker);
+  countUp();
 }
 
 /* ---------- institutions ---------- */
