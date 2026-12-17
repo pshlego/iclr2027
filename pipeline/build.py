@@ -47,8 +47,11 @@ def embed(texts, prefix=""):
 
 
 def assign_topics(E, k=5):
-    A = embed([d for _, d in TOPICS])
+    # anchors as bge queries; z-score each anchor's similarities so that broad
+    # anchors (anything "LLM") don't swallow narrower ones like safety/interp
+    A = embed([d for _, d in TOPICS], prefix="Represent this sentence for searching relevant passages: ")
     S = E @ A.T
+    S = (S - S.mean(0)) / S.std(0)
     nb = np.argsort(-(E @ E.T), axis=1)[:, 1:k + 1]
     smooth = 0.7 * S + 0.3 * S[nb].mean(axis=1)
     return smooth.argmax(1), A

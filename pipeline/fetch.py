@@ -92,7 +92,7 @@ def fetch_via_decisions(year):
 
 
 def slim(n):
-    venue = val(n, "venue", "") or n.get("_decision", "")
+    venue = n.get("_decision") or val(n, "venue", "")
     return {
         "id": n["id"],
         "number": n.get("number"),
