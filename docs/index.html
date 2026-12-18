@@ -34,11 +34,11 @@
   <div class="cols">
     <div>
       <h3>Data</h3>
-      <p>Accepted papers come from the public OpenReview API (<code>venueid = ICLR.cc/2027/Conference</code>). Each author's institution is their position at submission time, taken from their OpenReview profile. Authors without a public profile are mapped by email domain when one is shown. Decisions are still being released, so counts grow with each snapshot. No author names are shown.</p>
+      <p>Accepted papers come from the public OpenReview API. OpenReview keeps author lists hidden until the camera-ready release, so authors and affiliations are recovered by matching each accepted title to its arXiv preprint and reading the preprint's affiliations from <a href="https://openalex.org">OpenAlex</a> (ROR-linked institutions). Papers without a public preprint are left out of institution counts, but not out of area counts or search. Once OpenReview publishes authors, each author's OpenReview profile at submission time is used instead. No author names are shown.</p>
     </div>
     <div>
       <h3>Counting</h3>
-      <p>A paper counts once for every institution with at least one author on it, so shares add up to more than 100%. <em>Fractional</em> splits each paper equally across its authors, then across each author's institutions. Institutions are merged by their profile domain (e.g. <code>cs.stanford.edu</code> → Stanford), plus a hand-checked alias table: Google includes DeepMind, Meta includes FAIR, and all Chinese Academy of Sciences institutes are merged.</p>
+      <p>A paper counts once for every institution with at least one author on it, so shares add up to more than 100%. <em>Fractional</em> splits each paper equally across its authors, then across each author's institutions. Institutions are merged by their web domain (e.g. <code>cs.stanford.edu</code> → Stanford), plus a hand-checked alias table: Google includes DeepMind, Meta includes FAIR, and all Chinese Academy of Sciences institutes are merged.</p>
     </div>
     <div>
       <h3>Research areas</h3>

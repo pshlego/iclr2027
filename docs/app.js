@@ -58,7 +58,7 @@ function paperItem(p, extra = "") {
   const more = p.i.length > 4 ? ` +${p.i.length - 4}` : "";
   const vb = p.v === "O" ? `<span class="vb O">Oral</span>` : p.v === "S" ? `<span class="vb S">Spotlight</span>` : "";
   return `<li><a class="pt" href="https://openreview.net/forum?id=${p.id}" target="_blank" rel="noopener">${esc(p.t)}</a>${extra}
-    <div class="pm">${vb}<a href="#/topic/${p.tp}">${esc(topicName(p.tp))}</a>${names ? " · " + names + more : ""}</div></li>`;
+    <div class="pm">${vb}<a href="#/topic/${p.tp}">${esc(topicName(p.tp))}</a>${names ? " · " + names + more : ""}${p.ax ? ` · <a href="https://arxiv.org/abs/${esc(p.ax)}" target="_blank" rel="noopener">arXiv</a>` : ""}</div></li>`;
 }
 
 const typeTag = (it) => it.ind ? `<span class="tag ind">Industry</span>` : `<span class="tag aca">Academia</span>`;
@@ -189,7 +189,7 @@ function labCard(i) {
     <div class="lab-sig">→ ${esc(topicName(it.sig))}</div>
     <div class="lab-why">${pct(sigC / it.n, 0)} of its papers vs ${pct(m.topics[it.sig].n / m.n_papers, 0)} at ICLR</div>
     <div class="lab-mix">${top3.map(([t, c]) => `<div class="lm"><span>${esc(topicName(t))}</span><i style="width:${(100 * (c / it.n)) / mx}%"></i><b class="num">${pct(c / it.n, 0)}</b></div>`).join("")}</div>
-    <div class="lab-foot num"><span><b>${fmt(it.n)}</b> papers</span><span><b>${it.o}</b> orals · <b>${it.s}</b> spotlights</span></div>
+    <div class="lab-foot num"><span><b>${fmt(it.n)}</b> papers</span><span>${it.o + it.s ? `<b>${it.o}</b> orals · <b>${it.s}</b> spotlights` : `<b>${it.f.toFixed(1)}</b> fractional`}</span></div>
   </a>`;
 }
 
@@ -216,10 +216,11 @@ function viewHome() {
       <div class="hero-stats">
         <div><b class="num" data-count="${m.n_papers}">0</b><span>accepted papers</span></div>
         ${m.n_submissions ? `<div><b class="num" data-count="${(100 * m.n_papers / m.n_submissions).toFixed(1)}" data-dec="1" data-suf="%">0</b><span>acceptance rate</span></div>` : ""}
-        <div><b class="num" data-count="${oral + spot}">0</b><span>orals &amp; spotlights</span></div>
+        ${oral + spot ? `<div><b class="num" data-count="${oral + spot}">0</b><span>orals &amp; spotlights</span></div>` : ""}
         <div><b class="num" data-count="${m.n_inst}">0</b><span>institutions</span></div>
         <div><b class="num" data-count="${Math.round(100 * ((k.collab || 0) + (k.industry || 0)) / Math.max(known, 1))}" data-suf="%">0</b><span>papers with an industry author</span></div>
       </div>
+      ${m.n_arxiv ? `<p class="hero-note">Affiliations for ${fmt(m.n_with_inst)} of ${fmt(m.n_papers)} papers (${pct(m.n_with_inst / m.n_papers)}), recovered from their arXiv preprints while OpenReview still hides author lists. Updates automatically as authors are released.</p>` : ""}
     </div>
   </section>
 
@@ -247,16 +248,21 @@ function viewHome() {
   </section>
 
   <section class="grid g2 sec">
-    <div class="card">
+    ${oral + spot ? `<div class="card">
       <div class="sec-head"><div><p class="kicker">04 · Orals &amp; spotlights</p><h2>Most orals</h2></div></div>
       ${bars(orals.map((it) => ({ label: esc(it.name), value: it.o, href: `#/inst/${it.r - 1}`, display: `${it.o} <span class="muted">/ ${it.s}</span>`,
         tip: `${esc(it.name)}: ${it.o} orals, ${it.s} spotlights, ${it.n} papers` })))}
       <p class="muted" style="font-size:13px;margin:10px 0 0">Value: orals / spotlights</p>
-    </div>
+    </div>` : `<div class="card">
+      <div class="sec-head"><div><p class="kicker">04 · Author share</p><h2>Most authorship, fractionally</h2></div></div>
+      ${bars(D.insts.slice().sort((a, b) => b.f - a.f).slice(0, 10).map((it) => ({ label: esc(it.name), value: it.f, href: `#/inst/${it.r - 1}`, display: it.f.toFixed(1),
+        tip: `${esc(it.name)}: ${it.f.toFixed(1)} papers, each split across its authors` })))}
+      <p class="muted" style="font-size:13px;margin:10px 0 0">Each paper split equally across its authors. Oral and spotlight counts appear once ICLR announces them.</p>
+    </div>`}
     <div class="card">
       <div class="sec-head"><div><p class="kicker">05 · Countries</p><h2>Where the papers come from</h2></div></div>
       ${bars(m.countries.slice(0, 12).map(([cc, n]) => ({ label: `${flag(cc)}${esc(regionName(cc))}`, value: n,
-        tip: `${esc(regionName(cc))}: ${fmt(n)} papers with ≥1 author there (${pct(n / m.n_papers)})` })))}
+        tip: `${esc(regionName(cc))}: ${fmt(n)} papers with ≥1 author there (${pct(n / (m.n_with_inst || m.n_papers))} of papers with known affiliations)` })))}
     </div>
   </section>
 
@@ -362,7 +368,7 @@ function viewInst(i) {
     <div class="card stat"><div class="v num">${fmt(it.n)}</div><div class="l">accepted papers</div></div>
     <div class="card stat"><div class="v num">${pct(it.n / m.n_papers)}</div><div class="l">of all ICLR 2027 papers</div></div>
     <div class="card stat"><div class="v num">${it.f.toFixed(1)}</div><div class="l">fractional count</div></div>
-    <div class="card stat"><div class="v num">${it.o} / ${it.s}</div><div class="l">orals / spotlights</div></div>
+    ${it.o + it.s ? `<div class="card stat"><div class="v num">${it.o} / ${it.s}</div><div class="l">orals / spotlights</div></div>` : `<div class="card stat"><div class="v num">${it.p.filter((q) => D.papers[q].ax).length}</div><div class="l">with arXiv preprint</div></div>`}
   </section>
   <section class="grid g2 sec">
     <div class="card">

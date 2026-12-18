@@ -13,6 +13,9 @@ uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
 python3 -m http.server -d docs 8000               # preview
 ```
 
+- **While OpenReview hides authors**: accepted titles are matched to arXiv preprints harvested from
+  OpenAlex (`pipeline/openalex_harvest.py` → `match.py` → `oa_institutions.py`); each author's
+  ROR-linked institution is mapped to the same domain keys. Results live in `data/arxiv/`.
 - **Affiliations**: each author's OpenReview profile position at submission time; merged by
   registrable domain (`pipeline/institutions.py`, plus an alias table).
 - **Research areas**: `bge-small-en-v1.5` embeddings assigned to 36 hand-written area

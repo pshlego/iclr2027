@@ -41,11 +41,14 @@ ALIAS = {
     "amazon.co.uk": "amazon.com", "amazon.co.jp": "amazon.com",
     # Alibaba
     "alibaba.com": "alibaba-inc.com", "taobao.com": "alibaba-inc.com", "alibabacloud.com": "alibaba-inc.com",
-    "tmall.com": "alibaba-inc.com",
+    "tmall.com": "alibaba-inc.com", "alibabagroup.com": "alibaba-inc.com",
+    "aliyun-inc.com": "alibaba-inc.com", "alipay.com": "antgroup.com",
     # ByteDance
     "tiktok.com": "bytedance.com", "bytedance.net": "bytedance.com",
     # Huawei
-    "huawei.cn": "huawei.com", "noahlab.com.hk": "huawei.com",
+    "huawei.cn": "huawei.com", "navercloudcorp.com": "naver-corp", "navercorp.com": "naver-corp",
+    "naver.com": "naver-corp", "mi.com": "xiaomi.com", "sony.net": "sony.com", "sonycsl.co.jp": "sony.com",
+    "lgresearch.ai": "lg.com", "lg.co.kr": "lg.com", "noahlab.com.hk": "huawei.com",
     # IBM / Samsung / NAVER / LG
     "us.ibm.com": "ibm.com", "il.ibm.com": "ibm.com",
     "samsung.net": "samsung.com", "sait.samsung.co.kr": "samsung.com",
@@ -89,7 +92,9 @@ NAMES = {
     "qualcomm.com": "Qualcomm", "adobe.com": "Adobe", "salesforce.com": "Salesforce",
     "openai.com": "OpenAI", "anthropic.com": "Anthropic", "alibaba-inc.com": "Alibaba",
     "bytedance.com": "ByteDance", "tencent.com": "Tencent", "huawei.com": "Huawei",
-    "baidu.com": "Baidu", "antgroup.com": "Ant Group", "kuaishou.com": "Kuaishou",
+    "baidu.com": "Baidu", "a-star.edu.sg": "A*STAR", "xiaomi.com": "Xiaomi", "sony.com": "Sony",
+    "lg.com": "LG", "naver-corp": "NAVER", "stepfun.com": "StepFun", "moonshot.ai": "Moonshot AI",
+    "meituan.com": "Meituan", "samsung.com": "Samsung", "jd.com": "JD.com", "sensetime.com": "SenseTime", "antgroup.com": "Ant Group", "kuaishou.com": "Kuaishou",
     "meituan.com": "Meituan", "jd.com": "JD.com", "xiaohongshu.com": "Xiaohongshu",
     "sensetime.com": "SenseTime", "zhipuai.cn": "Zhipu AI", "moonshot.cn": "Moonshot AI",
     "deepseek.com": "DeepSeek", "samsung.com": "Samsung", "naver-corp": "NAVER",
@@ -127,6 +132,12 @@ NAMES = {
 }
 
 INDUSTRY_EXTRA = {"naver-corp", "zhipuai.cn", "moonshot.cn", "huawei.com"}
+# headquarters country for multinationals (affiliation strings often name a local office)
+HQ = {"microsoft.com": "US", "google.com": "US", "meta.com": "US", "amazon.com": "US", "apple.com": "US",
+      "nvidia.com": "US", "ibm.com": "US", "intel.com": "US", "adobe.com": "US", "salesforce.com": "US",
+      "openai.com": "US", "anthropic.com": "US", "alibaba-inc.com": "CN", "huawei.com": "CN",
+      "tencent.com": "CN", "bytedance.com": "CN", "baidu.com": "CN", "samsung.com": "KR",
+      "naver-corp": "KR", "lg.com": "KR", "sony.com": "JP", "antgroup.com": "CN"}
 ACADEMIA_EXTRA = {"vectorinstitute.ai", "mila.quebec", "allenai.org", "riken.jp", "pjlab.org.cn",
                   "baai.ac.cn", "cas.cn", "mpg.de", "inria.fr", "kaist.ac.kr", "skku.edu"}
 COMMERCIAL_TLD = (".com", ".ai", ".io", ".co", ".tech", ".inc", ".team", ".dev")
@@ -215,6 +226,8 @@ class Registry:
         return key.removeprefix("name:").title()
 
     def country(self, key):
+        if key in HQ:
+            return HQ[key]
         c = self.countries.get(key)
         if c:
             return c.most_common(1)[0][0]

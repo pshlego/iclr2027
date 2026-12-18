@@ -104,14 +104,23 @@ def main():
       <div class='foot'><span>Search your title or abstract → find your people</span><span class='url'>{html.escape(a.url)}</span></div>
     </div>""", 1200, 1500)
 
+    SHORT = {"Peking University": "PKU", "Shanghai Jiao Tong University": "SJTU", "Zhejiang University": "ZJU",
+             "Nanyang Technological University": "NTU Singapore", "Carnegie Mellon University": "CMU",
+             "National University of Singapore": "NUS", "Chinese Academy of Sciences": "CAS",
+             "University of Hong Kong": "HKU", "Fudan University": "Fudan"}
+    def short(n):
+        n = SHORT.get(n, n)
+        return n[:-len(" University")] if n.endswith(" University") else n
+    insts_og = [{**it, "name": short(it["name"])} for it in insts]
+    meta_og = {**meta, "headline": [{**h, "name": short(h["name"])} for h in meta.get("headline", [])]}
     og = page(f"""<div class='pg' style='padding:54px 60px 40px'>
       <div class='eye' style='font-size:18px'>ICLR 2027 Explorer · {meta['n_papers']:,} papers · {meta['n_inst']:,} institutions</div>
       <h1 style='font-size:50px;margin-top:10px'>What does each top lab actually work on?</h1>
       <div class='card' style='margin-top:26px;padding:12px 30px;display:grid;grid-template-columns:1fr 1fr;column-gap:40px'>
-        {rows(meta, insts, 8, compact=True)}
+        {rows(meta_og, insts_og, 8, compact=True)}
       </div>
       <div class='foot' style='font-size:20px'><span>Search your title or abstract → find your people</span><span class='url' style='font-size:24px'>{html.escape(a.url)}</span></div>
-    </div>""", 1200, 630).replace(".row{display:grid;", ".row{font-size:21px!important;padding:11px 0!important;grid-template-columns:30px 1fr auto!important;display:grid;").replace(".nm{font-weight:700}", ".nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
+    </div>""", 1200, 630).replace(".row{display:grid;", ".row{font-size:25px!important;padding:16px 0!important;grid-template-columns:30px 1fr auto!important;display:grid;").replace(".nm{font-weight:700}", ".nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
 
     render(site, poster, og)
 

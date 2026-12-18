@@ -11,7 +11,9 @@ from pathlib import Path
 
 import numpy as np
 
-from institutions import Registry, is_industry
+import re
+
+from institutions import ACADEMIA_EXTRA, INDUSTRY_EXTRA, PERSONAL, Registry, is_industry, registrable
 from topics import TOPICS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -97,6 +99,38 @@ def main():
 
     raw_names = defaultdict(Counter)
 
+    # arXiv/OpenAlex fallback for papers whose authors OpenReview still hides
+    mf, of = ROOT / "data/arxiv/arxiv_match.json", ROOT / "data/arxiv/oa_institutions.json"
+    match = json.loads(mf.read_text()) if mf.exists() else {}
+    oa_inst = json.loads(of.read_text()) if of.exists() else {}
+    oa_key, oa_types = {}, defaultdict(Counter)
+    for iid, rec in oa_inst.items():
+        if not rec or not rec.get("name"):
+            continue
+        rec = {**rec, "name": re.sub(r"\s*\([^()]*\)$", "", rec["name"]).strip()}  # "Google (United States)"
+        k = registrable(rec.get("home") or "")
+        if k in PERSONAL:
+            k = ""
+        if k:
+            reg.observe({"name": rec["name"], "domain": k, "country": rec.get("cc") or ""})
+        else:
+            k = reg.key_for({"name": rec["name"]})
+            if rec.get("cc"):
+                reg.countries.setdefault(k, Counter())[rec["cc"]] += 1
+            raw_names[k][rec["name"]] += 1
+        oa_key[iid] = k
+        oa_types[k][rec.get("type") == "company"] += 1
+    for k, c in oa_types.items():  # OpenAlex/ROR org type beats the TLD heuristic
+        (INDUSTRY_EXTRA if c[True] > c[False] else ACADEMIA_EXTRA).add(k)
+
+    def oa_author_keys(au):
+        keys = []
+        for iid in au:
+            k = oa_key.get(iid)
+            if k and k not in keys:
+                keys.append(k)
+        return keys[:3]
+
     def author_keys(aid):
         if aid.startswith("~"):
             rec = profiles.get(aid)
@@ -114,12 +148,14 @@ def main():
 
     inst_papers = defaultdict(set)
     inst_frac = Counter()
-    paper_insts, n_resolved, n_authors = [], 0, 0
+    paper_insts, n_resolved, n_authors, n_from_arxiv = [], 0, 0, 0
     for pi, p in enumerate(papers):
-        ids = p["authorids"]
+        m = None if p["authorids"] else match.get(p["id"])
+        ids = p["authorids"] or (m["auth"] if m else [])
+        n_from_arxiv += bool(m)
         keys_union = []
         for aid in ids:
-            ks = author_keys(aid)
+            ks = oa_author_keys(aid) if m else author_keys(aid)
             n_authors += 1
             n_resolved += bool(ks)
             for k in ks:
@@ -131,7 +167,7 @@ def main():
         paper_insts.append(keys_union)
 
     print(f"{len(papers)} papers, {len(inst_papers)} institutions, "
-          f"{n_resolved}/{n_authors} author slots resolved")
+          f"{n_resolved}/{n_authors} author slots resolved, {n_from_arxiv} papers via arXiv/OpenAlex")
 
     # embeddings + topics
     texts = [f"{p['title']}. {p['abstract']}" for p in papers]
@@ -139,7 +175,9 @@ def main():
     topic_of, _ = assign_topics(E)
     T = len(TOPICS)
     g_counts = np.bincount(topic_of, minlength=T)
-    g_share = g_counts / len(papers)
+    known_idx = [i for i, ks in enumerate(paper_insts) if ks]
+    base = topic_of[known_idx] if known_idx else topic_of
+    g_share = np.bincount(base, minlength=T) / len(base)
 
     # institutions table
     order = sorted(inst_papers, key=lambda k: (-len(inst_papers[k]), -inst_frac[k]))
@@ -188,6 +226,8 @@ def main():
         "n_submissions": snap.get("n_submissions"),
         "n_inst": len(insts), "venues": venues, "kinds": kinds,
         "author_coverage": round(n_resolved / max(n_authors, 1), 3),
+        "n_with_inst": sum(bool(ks) for ks in paper_insts), "n_arxiv": n_from_arxiv,
+        "n_openreview_authors": sum(bool(p["authorids"]) for p in papers),
         "topics": [{"name": n, "n": int(c)} for (n, _), c in zip(TOPICS, g_counts)],
         "countries": countries,
         "headline": [{"i": i, "name": insts[i]["name"], "sig": insts[i]["sig"]} for i in range(min(16, len(insts)))],
@@ -197,7 +237,9 @@ def main():
     (out / "meta.json").write_text(json.dumps(meta))
     (out / "institutions.json").write_text(json.dumps(insts, ensure_ascii=False, separators=(",", ":")))
     plist = [{"t": p["title"], "id": p["id"], "v": venue_kind(p["venue"]), "tp": int(topic_of[i]),
-              "i": [idx[k] for k in paper_insts[i]]} for i, p in enumerate(papers)]
+              "i": [idx[k] for k in paper_insts[i]],
+              **({"ax": match[p["id"]]["arxiv"]} if not p["authorids"] and p["id"] in match else {})}
+             for i, p in enumerate(papers)]
     (out / "papers.json").write_text(json.dumps(plist, ensure_ascii=False, separators=(",", ":")))
     q = np.clip(np.round(E * scale), -127, 127).astype(np.int8)
     (out / "emb.bin").write_bytes(q.tobytes())

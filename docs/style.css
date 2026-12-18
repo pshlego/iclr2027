@@ -224,6 +224,7 @@ textarea { width: 100%; min-height: 96px; resize: vertical; }
 .hero-stats { display: flex; flex-wrap: wrap; gap: 14px 40px; margin-top: 34px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.12); }
 .hero-stats div { display: flex; flex-direction: column; }
 .hero-stats b { font-size: 30px; font-weight: 700; letter-spacing: -.02em; color: #fff; }
+.hero-note { margin: 18px 0 0; font-size: 13px; color: rgba(255,255,255,.62); max-width: 720px; }
 .hero-stats span { font-size: 13px; color: #9fb3c8; }
 .kicker { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--series-1); }
 .sec-head h2 { margin: 0; }
