@@ -123,7 +123,34 @@ def main():
     for k, c in oa_types.items():  # OpenAlex/ROR org type beats the TLD heuristic
         (INDUSTRY_EXTRA if c[True] > c[False] else ACADEMIA_EXTRA).add(k)
 
+    # raw affiliation text (no OpenAlex institution id): longest known institution name inside it
+    from institutions import NAMES, norm_name
+    name_idx = {}
+    for iid, k in oa_key.items():
+        nn = norm_name(re.sub(r"\s*\([^()]*\)$", "", oa_inst[iid]["name"]))
+        if len(nn) >= 6:
+            name_idx[nn] = k
+    for k, n in NAMES.items():
+        nn = norm_name(n)
+        if len(nn) >= 3 and k in set(oa_key.values()):
+            name_idx.setdefault(nn, k)
+    names_by_len = sorted(name_idx, key=len, reverse=True)
+
+    def raw_keys(strings):
+        keys = []
+        for r in strings:
+            t = f" {norm_name(r)} "
+            for nn in names_by_len:
+                if f" {nn} " in t:
+                    k = name_idx[nn]
+                    if k not in keys:
+                        keys.append(k)
+                    break
+        return keys
+
     def oa_author_keys(au):
+        if isinstance(au, dict):
+            return raw_keys(au.get("r", []))[:3]
         keys = []
         for iid in au:
             k = oa_key.get(iid)
@@ -175,19 +202,21 @@ def main():
     topic_of, _ = assign_topics(E)
     T = len(TOPICS)
     g_counts = np.bincount(topic_of, minlength=T)
-    known_idx = [i for i, ks in enumerate(paper_insts) if ks]
-    base = topic_of[known_idx] if known_idx else topic_of
-    g_share = np.bincount(base, minlength=T) / len(base)
 
     # institutions table
     order = sorted(inst_papers, key=lambda k: (-len(inst_papers[k]), -inst_frac[k]))
+    # signature area = what a lab does more than its peers (pooled papers of the top 50 labs);
+    # against all papers every big lab looks the same (big labs share big-lab topics)
+    peer_idx = sorted({q for k in order[:50] for q in inst_papers[k]})
+    base = topic_of[peer_idx] if peer_idx else topic_of
+    g_share = np.bincount(base, minlength=T) / len(base)
     idx = {k: i for i, k in enumerate(order)}
     insts = []
     for k in order:
         ps = sorted(inst_papers[k])
         tc = np.bincount(topic_of[ps], minlength=T)
         n = len(ps)
-        excess = np.where(tc >= max(2, 0.05 * n), tc / n - g_share, -1)
+        excess = np.where(tc >= max(3, 0.05 * n), tc / n - g_share, -1)
         insts.append({
             "k": k, "name": reg.display(k, raw_names.get(k)), "ind": is_industry(k),
             "cc": reg.country(k), "n": n, "f": round(float(inst_frac[k]), 2),
@@ -229,6 +258,7 @@ def main():
         "n_with_inst": sum(bool(ks) for ks in paper_insts), "n_arxiv": n_from_arxiv,
         "n_openreview_authors": sum(bool(p["authorids"]) for p in papers),
         "topics": [{"name": n, "n": int(c)} for (n, _), c in zip(TOPICS, g_counts)],
+        "peer_share": [round(float(x), 4) for x in g_share],
         "countries": countries,
         "headline": [{"i": i, "name": insts[i]["name"], "sig": insts[i]["sig"]} for i in range(min(16, len(insts)))],
     }

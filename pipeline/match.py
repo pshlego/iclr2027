@@ -75,12 +75,12 @@ def main():
             continue
         w = max(cands, key=lambda c: sum(bool(x["inst"]) for x in c["auth"]))
         out[p["id"]] = {"oa": w["id"], "arxiv": w["arxiv"], "score": score,
-                         "auth": [[i["id"] for i in x["inst"] if i["id"]] for x in w["auth"]]}
+                         "auth": [[i["id"] for i in x["inst"] if i["id"]] or {"r": x["raw"][:2]} for x in w["auth"]]}
         stats["exact" if score == 1.0 else "fuzzy"] += 1
 
     Path(a.out).write_text(json.dumps(out, separators=(",", ":")))
     n_auth = sum(len(m["auth"]) for m in out.values())
-    n_inst = sum(bool(x) for m in out.values() for x in m["auth"])
+    n_inst = sum(isinstance(x, list) and bool(x) for m in out.values() for x in m["auth"])
     print(f"{len(out)}/{len(papers)} papers matched ({len(out)/len(papers):.1%}) {dict(stats)}")
     print(f"author slots with institution: {n_inst}/{n_auth} ({n_inst/max(n_auth,1):.1%})")
 

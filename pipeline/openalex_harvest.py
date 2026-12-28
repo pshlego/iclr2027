@@ -39,6 +39,7 @@ def main():
     ap.add_argument("--since", default="2026-05-01")
     ap.add_argument("--until", default=dt.date.today().isoformat())
     ap.add_argument("--field", default="17", help="OpenAlex field id (17 = Computer Science); '' for all")
+    ap.add_argument("--subfields", default="", help="OpenAlex subfield ids joined by '|' (overrides --field)")
     ap.add_argument("--out", default="data/raw/openalex_arxiv.jsonl")
     ap.add_argument("--min-credits", type=int, default=10)
     a = ap.parse_args()
@@ -51,9 +52,14 @@ def main():
     while d0 <= d1:
         we = min(d0 + dt.timedelta(days=6), d1)
         win = f"{d0}:{we}"
+        if a.subfields:
+            win = f"s{a.subfields}|{win}"
+        elif a.field != "17":  # keep the CS windows' keys as they were
+            win = f"f{a.field}|{win}"
         if win not in done:
             filt = (f"primary_location.source.id:{ARXIV_SOURCE},from_publication_date:{d0},"
-                    f"to_publication_date:{we}") + (f",primary_topic.field.id:{a.field}" if a.field else "")
+                    f"to_publication_date:{we}") + (f",primary_topic.subfield.id:{a.subfields}" if a.subfields
+                                            else f",primary_topic.field.id:{a.field}" if a.field else "")
             rows, page = [], 1
             while True:
                 for t in range(6):

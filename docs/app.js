@@ -187,7 +187,7 @@ function labCard(i) {
     <div class="lab-top"><span class="lab-rk">#${it.r}</span>${typeTag(it)}${it.cc ? `<span class="cc">${esc(it.cc)}</span>` : ""}</div>
     <div class="lab-name">${esc(it.name)}</div>
     <div class="lab-sig">→ ${esc(topicName(it.sig))}</div>
-    <div class="lab-why">${pct(sigC / it.n, 0)} of its papers vs ${pct(m.topics[it.sig].n / m.n_papers, 0)} at ICLR</div>
+    <div class="lab-why">${pct(sigC / it.n, 0)} of its papers vs ${pct(m.peer_share ? m.peer_share[it.sig] : m.topics[it.sig].n / m.n_papers, 0)} ${m.peer_share ? "at top-50 labs" : "at ICLR"}</div>
     <div class="lab-mix">${top3.map(([t, c]) => `<div class="lm"><span>${esc(topicName(t))}</span><i style="width:${(100 * (c / it.n)) / mx}%"></i><b class="num">${pct(c / it.n, 0)}</b></div>`).join("")}</div>
     <div class="lab-foot num"><span><b>${fmt(it.n)}</b> papers</span><span>${it.o + it.s ? `<b>${it.o}</b> orals · <b>${it.s}</b> spotlights` : `<b>${it.f.toFixed(1)}</b> fractional`}</span></div>
   </a>`;
@@ -225,7 +225,7 @@ function viewHome() {
   </section>
 
   <section class="sec">
-    <div class="sec-head"><div><p class="kicker">01 · Signature areas</p><h2>Top labs and what they are known for</h2></div><p>The area each lab publishes on more than ICLR as a whole</p></div>
+    <div class="sec-head"><div><p class="kicker">01 · Signature areas</p><h2>Top labs and what they are known for</h2></div><p>The area each lab publishes on more than the other top-50 labs do</p></div>
     <div class="labs">${top12.map(labCard).join("")}</div>
     <p style="text-align:right;margin:12px 0 0"><a href="#/institutions">All ${fmt(m.n_inst)} institutions →</a></p>
   </section>

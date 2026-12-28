@@ -36,7 +36,7 @@ def main():
     match = json.loads((ROOT / "data/arxiv/arxiv_match.json").read_text())
     path = ROOT / "data/arxiv/oa_institutions.json"
     cache = json.loads(path.read_text()) if path.exists() else {}
-    ids = {i for m in match.values() for a in m["auth"] for i in a}
+    ids = {i for m in match.values() for a in m["auth"] if isinstance(a, list) for i in a}
     todo = sorted(ids - set(cache))
     print(f"{len(ids)} institutions, {len(todo)} to fetch")
     with ThreadPoolExecutor(3) as ex:
